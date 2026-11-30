@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - [Fixed GraalVM native image builds, including on GraalVM 25, and the CDC listener in native images](https://github.com/ballerina-platform/ballerina-library/issues/9211)
+- [Fix the trust store type being written to the key store type property](https://github.com/ballerina-platform/ballerina-library/issues/9951)
 
 ## [1.16.0]
 
