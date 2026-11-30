@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - [Added Change Data Capture (CDC) listener support for Oracle databases via the Debezium LogMiner adapter](https://github.com/ballerina-platform/ballerina-library/issues/8802)
 - Support for Oracle AI Database 26ai (and 23ai) in the CDC listener by upgrading the bundled Debezium connector to 3.5.1.Final.
+- [Log a warning when `host` or `database` contains URL syntax](https://github.com/ballerina-platform/ballerina-library/issues/3511)
 
 ## [1.16.0]
 

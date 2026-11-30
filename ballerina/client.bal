@@ -16,6 +16,7 @@
 
 import ballerina/crypto;
 import ballerina/jballerina.java;
+import ballerina/log;
 import ballerina/sql;
 
 # Represents a OracleDB client.
@@ -45,6 +46,7 @@ public isolated client class Client {
             options: options,
             connectionPool: connectionPool
         };
+        _ = warnOnUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -187,6 +189,27 @@ type ClientConfiguration record {|
     Options? options;
     sql:ConnectionPool? connectionPool;
 |};
+
+const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
+
+isolated function warnOnUrlSyntax(ClientConfiguration clientConfig) returns string[] {
+    map<string?> fields = {host: clientConfig.host, database: clientConfig.database};
+    string[] flagged = [];
+    foreach [string, string?] [name, value] in fields.entries() {
+        if value is () {
+            continue;
+        }
+        foreach string:Char c in value {
+            if URL_SYNTAX_CHARACTERS.includes(c) {
+                log:printWarn("The `" + name + "` value contains URL syntax (`" + c + "`); it is inserted into the "
+                    + "connection URL as given. Such values will be rejected in a future major version.");
+                flagged.push(name);
+                break;
+            }
+        }
+    }
+    return flagged;
+}
 
 isolated function createClient(Client 'client, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) 
 returns sql:Error? = @java:Method {
