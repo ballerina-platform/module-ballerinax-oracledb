@@ -77,14 +77,27 @@ returns sql:Error?;
   # + connectTimeout - Timeout (in seconds) to be used when connecting to the Oracle server
   # + socketTimeout - Socket timeout (in seconds) to be used during the read/write operations with the Oracle database server
   #                   (0 means no socket timeout)
+  # + properties - Additional driver properties. A property that the client itself sets is ignored
   public type Options record {|
       SecureSocket ssl?;
       decimal loginTimeout = 0;
       boolean autoCommit = true;
       decimal connectTimeout = 30;
       decimal socketTimeout?;
+      map<string|int|boolean> properties?;
   |};
   ``` 
+  The `properties` field passes driver properties that have no field in `oracledb:Options`. Each entry is named
+  as the connection property of the Oracle JDBC driver (for example, `oracle.jdbc.defaultRowPrefetch`).
+
+  A property that the client sets from an `init` parameter or from another `oracledb:Options` field takes
+  priority over the `properties` entry of the same name, and that entry is ignored. This includes the fields
+  that have a default value (`autoCommit`, `connectTimeout`), and the `user` and `password` properties.
+* URL syntax in connection values
+
+  The `host` and `database` values are inserted into the connect descriptor of the connection URL. The client
+  creation fails with an `sql:ApplicationError` when one of them contains any of the characters
+  `/ ? & ; = ( ) # ,`. Driver properties must be given in the `properties` field of `oracledb:Options`.
 * SSL connection:
   ```
   # SSL configurations to be used when connecting to the Oracle database server.

@@ -16,7 +16,6 @@
 
 import ballerina/crypto;
 import ballerina/jballerina.java;
-import ballerina/log;
 import ballerina/sql;
 
 # Represents a OracleDB client.
@@ -46,7 +45,7 @@ public isolated client class Client {
             options: options,
             connectionPool: connectionPool
         };
-        _ = warnOnUrlSyntax(clientConfig);
+        check checkUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -161,6 +160,7 @@ public type SecureSocket record {|
 # + socketTimeout - Socket timeout (in seconds) to be used during the read/write operations with the Oracle database server
 #                   (0 means no socket timeout)
 # + useXADatasource - If true, uses XADatasource for transactions
+# + properties - Additional driver properties. A property that the client itself sets is ignored
 public type Options record {|
     SecureSocket ssl?;
     decimal loginTimeout = 0;
@@ -168,6 +168,7 @@ public type Options record {|
     decimal connectTimeout = 30;
     decimal socketTimeout?;
     boolean useXADatasource = false;
+    map<string|int|boolean> properties?;
 |};
 
 # Client configuration record for connection initialization.
@@ -192,23 +193,19 @@ type ClientConfiguration record {|
 
 const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
 
-isolated function warnOnUrlSyntax(ClientConfiguration clientConfig) returns string[] {
+isolated function checkUrlSyntax(ClientConfiguration clientConfig) returns sql:ApplicationError? {
     map<string?> fields = {host: clientConfig.host, database: clientConfig.database};
-    string[] flagged = [];
     foreach [string, string?] [name, value] in fields.entries() {
         if value is () {
             continue;
         }
         foreach string:Char c in value {
             if URL_SYNTAX_CHARACTERS.includes(c) {
-                log:printWarn("The `" + name + "` value contains URL syntax (`" + c + "`); it is inserted into the "
-                    + "connection URL as given. Such values will be rejected in a future major version.");
-                flagged.push(name);
-                break;
+                return error sql:ApplicationError("The `" + name + "` value contains the URL syntax character `" + c
+                    + "`. Pass driver properties in `options.properties`.");
             }
         }
     }
-    return flagged;
 }
 
 isolated function createClient(Client 'client, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) 
