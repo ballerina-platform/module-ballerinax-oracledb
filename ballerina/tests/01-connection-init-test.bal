@@ -83,6 +83,49 @@ isolated function testWithOptionsExceptSSL() returns error? {
     test:assertEquals(oracledbClient.close(), (), "Initializing with options fail");
 }
 
+@test:Config {
+    groups: ["connection"]
+}
+isolated function testWithProperties() returns error? {
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT,
+        options = {properties: {"v$session.program": "properties-test"}}
+    );
+    string|sql:Error program = oracledbClient->queryRow(
+        `SELECT SYS_CONTEXT('USERENV', 'CLIENT_PROGRAM_NAME') FROM DUAL`);
+    check oracledbClient.close();
+    test:assertEquals(program, "properties-test");
+}
+
+@test:Config {
+    groups: ["connection"]
+}
+isolated function testPropertyAppliedWithoutTypedOption() {
+    Client|sql:Error oracledbClient = new (HOST, USER, PASSWORD, DATABASE, PORT,
+        options = {properties: {"oracle.jdbc.ReadTimeout": 1}}
+    );
+    test:assertTrue(oracledbClient is sql:Error, "The `oracle.jdbc.ReadTimeout` property is not applied.");
+}
+
+@test:Config {
+    groups: ["connection"]
+}
+isolated function testTypedOptionPriorityOverProperties() returns error? {
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT,
+        options = {socketTimeout: 30, properties: {"oracle.jdbc.ReadTimeout": 1}}
+    );
+    check oracledbClient.close();
+}
+
+@test:Config {
+    groups: ["connection"]
+}
+isolated function testInitParameterPriorityOverProperties() returns error? {
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT,
+        options = {properties: {user: "nobody", password: "none"}}
+    );
+    check oracledbClient.close();
+}
+
 // with all params, options and connection Pool
 @test:Config {
     groups: ["connection"]
