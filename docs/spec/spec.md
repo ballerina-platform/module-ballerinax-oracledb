@@ -93,6 +93,18 @@ returns sql:Error?;
   A property that the client sets from an `init` parameter or from another `oracledb:Options` field takes
   priority over the `properties` entry of the same name, and that entry is ignored. This includes the fields
   that have a default value (`autoCommit`, `connectTimeout`), and the `user` and `password` properties.
+
+  The names in `properties` are driver property names, not `oracledb:Options` field names. A `properties` entry
+  is ignored only when the `oracledb:Options` field for that driver property is given or has a default value;
+  otherwise the entry is applied. The `oracledb:Options` fields set the following driver properties:
+
+  | `oracledb:Options` field | Driver property |
+  |---|---|
+  | `connectTimeout` | `oracle.net.CONNECT_TIMEOUT` |
+  | `socketTimeout` | `oracle.jdbc.ReadTimeout` |
+  | `autoCommit` | `autoCommit` |
+  | `ssl.key` | `javax.net.ssl.keyStore`, `javax.net.ssl.keyStorePassword`, `javax.net.ssl.keyStoreType` |
+  | `ssl.cert` | `javax.net.ssl.trustStore`, `javax.net.ssl.trustStorePassword` |
 * URL syntax in connection values
 
   The `host` and `database` values are inserted into the connect descriptor of the connection URL. The client
