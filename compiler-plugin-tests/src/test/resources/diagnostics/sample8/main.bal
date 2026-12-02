@@ -38,5 +38,8 @@ public function main() returns error? {
     record {| decimal loginTimeout; |} localOptions = {loginTimeout: -1};
     oracledb:Options options = {...localOptions};
     oracledb:Options negativeOptions = {loginTimeout: -0.5, socketTimeout: 3e1};
-    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, negativeOptions];
+    oracledb:Client c12 = check new ("url", connectionPool = {
+        maxConnectionLifeTime: 29.999999999999999999999999999999999d});
+    oracledb:Client c13 = check new ("url", options = {connectTimeout: -1e-6144d});
+    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, negativeOptions, c12, c13];
 }
