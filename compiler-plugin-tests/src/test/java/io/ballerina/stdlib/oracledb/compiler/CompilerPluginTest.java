@@ -169,7 +169,9 @@ public class CompilerPluginTest {
                 .sorted(Comparator.comparingInt(r -> r.location().lineRange().startLine().line()))
                 .collect(Collectors.toList());
 
-        OracleDBDiagnosticsCode[] expectedCodes = {OracleDBDiagnosticsCode.SQL_101, OracleDBDiagnosticsCode.SQL_102, OracleDBDiagnosticsCode.SQL_102, OracleDBDiagnosticsCode.SQL_103, OracleDBDiagnosticsCode.SQL_103, OracleDBDiagnosticsCode.ORACLEDB_101, OracleDBDiagnosticsCode.ORACLEDB_101};
+        OracleDBDiagnosticsCode[] expectedCodes = {OracleDBDiagnosticsCode.SQL_101, OracleDBDiagnosticsCode.SQL_102,
+                OracleDBDiagnosticsCode.SQL_102, OracleDBDiagnosticsCode.SQL_103, OracleDBDiagnosticsCode.SQL_103,
+                OracleDBDiagnosticsCode.ORACLEDB_101, OracleDBDiagnosticsCode.ORACLEDB_101};
         int[] expectedLines = {26, 27, 29, 34, 35, 36, 40};
         Assert.assertEquals(errorDiagnosticsList.size(), expectedCodes.length, errorDiagnosticsList.toString());
         for (int i = 0; i < expectedCodes.length; i++) {
