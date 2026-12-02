@@ -82,6 +82,13 @@ public class Utils {
                 }
             }
         }
+        // A typed option that is given removes the user-given property, even when its value sets nothing.
+        if (clientOptions.containsKey(Constants.Options.CONNECT_TIMEOUT_SECONDS)) {
+            connProperties.remove(OracleConnection.CONNECTION_PROPERTY_THIN_NET_CONNECT_TIMEOUT);
+        }
+        if (clientOptions.containsKey(Constants.Options.SOCKET_TIMEOUT_SECONDS)) {
+            connProperties.remove(OracleConnection.CONNECTION_PROPERTY_THIN_READ_TIMEOUT);
+        }
         long connectTimeout = getTimeoutInMilliSeconds(clientOptions.get(Constants.Options.CONNECT_TIMEOUT_SECONDS));
         if (connectTimeout >= 0) {
             connProperties.put(OracleConnection.CONNECTION_PROPERTY_THIN_NET_CONNECT_TIMEOUT,
