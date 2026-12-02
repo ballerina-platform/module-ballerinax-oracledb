@@ -31,6 +31,7 @@ import oracle.jdbc.OracleConnection;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * This class contains utility functions required by the nativeimpl package.
@@ -38,6 +39,9 @@ import java.util.Properties;
 public class Utils {
 
     private Utils() {}
+
+    private static final Set<String> CLIENT_OWNED_PROPERTIES = Set.of(
+            OracleConnection.CONNECTION_PROPERTY_USER_NAME, OracleConnection.CONNECTION_PROPERTY_PASSWORD);
 
     /**
      * Generate the map of connection parameter options.
@@ -69,6 +73,22 @@ public class Utils {
 
     private static Properties setConnectionProperties(BMap clientOptions) {
         Properties connProperties = new Properties();
+        // Added first so that every property set from a typed option below replaces the user-given one.
+        BMap<BString, Object> userProperties = clientOptions.getMapValue(Constants.Options.PROPERTIES);
+        if (userProperties != null) {
+            for (BString name : userProperties.getKeys()) {
+                if (!CLIENT_OWNED_PROPERTIES.contains(name.getValue())) {
+                    connProperties.put(name.getValue(), userProperties.get(name).toString());
+                }
+            }
+        }
+        // A typed option that is given removes the user-given property, even when its value sets nothing.
+        if (clientOptions.containsKey(Constants.Options.CONNECT_TIMEOUT_SECONDS)) {
+            connProperties.remove(OracleConnection.CONNECTION_PROPERTY_THIN_NET_CONNECT_TIMEOUT);
+        }
+        if (clientOptions.containsKey(Constants.Options.SOCKET_TIMEOUT_SECONDS)) {
+            connProperties.remove(OracleConnection.CONNECTION_PROPERTY_THIN_READ_TIMEOUT);
+        }
         long connectTimeout = getTimeoutInMilliSeconds(clientOptions.get(Constants.Options.CONNECT_TIMEOUT_SECONDS));
         if (connectTimeout >= 0) {
             connProperties.put(OracleConnection.CONNECTION_PROPERTY_THIN_NET_CONNECT_TIMEOUT,
