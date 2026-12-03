@@ -166,7 +166,7 @@ These conditions are those of the runtime checks of [SQL §4.7](https://github.c
 ### 3.8. Interactions
 
 - A client given no `connectionPool` uses the global pool configuration, so it shares a pool with the other such clients whose URL and driver options map are equal ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)). A client whose `user` or `password` differs from those of such a pool is handled as [SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 6 states.
-- `options` are part of the pool key through the driver options map ([§4.3](#43-driver-properties)): two clients whose `options` give different driver options maps use different pools. Values that give the same map, such as two `loginTimeout` values that both leave the property unset, share a pool.
+- `options` are part of the pool key through the driver options map ([§4.3](#43-driver-properties)): two clients whose `options` give different driver options maps use different pools. Clients with the same URL, credentials and pool configuration whose `options` give the same map, such as two `loginTimeout` values that both leave the property unset, share a pool.
 
 ### 3.9. Example: Client creation
 
