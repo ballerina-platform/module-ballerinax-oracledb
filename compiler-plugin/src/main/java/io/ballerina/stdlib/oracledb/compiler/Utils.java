@@ -170,7 +170,8 @@ public class Utils {
             case Constants.OutParameter.INTERVAL_YEAR_TO_MONTH:
                 // todo Verify needed specific record type
                 if (requestedReturnType == TypeDescKind.RECORD ||
-                        requestedReturnType == TypeDescKind.OBJECT) {
+                        requestedReturnType == TypeDescKind.OBJECT ||
+                        requestedReturnType == TypeDescKind.STRING) {
                     return null;
                 }
                 return new DiagnosticInfo(ORACLEDB_201.getCode(), ORACLEDB_201.getMessage(),

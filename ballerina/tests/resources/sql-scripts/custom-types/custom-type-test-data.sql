@@ -62,6 +62,22 @@ CREATE TABLE TestObjectTypeTable (
 );
 /
 
+CREATE OR REPLACE TYPE MIXED_ATTR_TYPE AS OBJECT (
+         FLAG_ATTR      NUMBER(1),
+         RAW_ATTR       RAW(16),
+         DATE_ATTR      DATE,
+         CIVIL_ATTR     TIMESTAMP(3),
+         UTC_ATTR       TIMESTAMP(3),
+         ZONED_ATTR     TIMESTAMP(3) WITH TIME ZONE
+);
+/
+
+CREATE TABLE TestMixedObjectTypeTable (
+        PK          NUMBER,
+        COL_OBJECT  MIXED_ATTR_TYPE,
+        PRIMARY KEY(PK)
+);
+
 CREATE TABLE TestNestedObjectTypeTable (
         PK                  NUMBER GENERATED ALWAYS AS IDENTITY,
         COL_NESTED_OBJECT   NESTED_TYPE,
