@@ -30,8 +30,6 @@ plugins {
 
 description = 'Ballerina - Oracle DB Ballerina Generator'
 
-def execHelper = project.objects.newInstance(BallerinaExecHelper)
-
 def packageName = 'oracledb'
 def packageOrg = 'ballerinax'
 def tomlVersion = stripBallerinaExtensionVersion("${project.version}")
@@ -84,6 +82,7 @@ task updateTomlFiles {
 }
 
 task commitTomlFiles {
+    def execHelper = project.objects.newInstance(BallerinaExecHelper)
     doLast {
         execHelper.execOperations.exec {
             ignoreExitValue true
@@ -140,6 +139,7 @@ task createTestDockerImage(type: Exec) {
 }
 
 def waitForContainerHealth(containerName) {
+    def execHelper = project.objects.newInstance(BallerinaExecHelper)
     def HEALTH_STATUS
     def counter = 0
     while (counter < 60) {
@@ -171,6 +171,7 @@ def waitForContainerHealth(containerName) {
 }
 
 def initializeDatabase(containerName) {
+    def execHelper = project.objects.newInstance(BallerinaExecHelper)
     println("Waiting for ${containerName} database to open.")
     sleep(70000)
     try {
@@ -189,6 +190,7 @@ def initializeDatabase(containerName) {
 }
 
 def startDockerContainer(containerName, port, sslPort) {
+    def execHelper = project.objects.newInstance(BallerinaExecHelper)
     def cmd = !Os.isFamily(Os.FAMILY_WINDOWS) ?
             ['sh', '-c', "docker run --rm -d --name ${containerName} -p ${port}:1521 -p ${sslPort}:2484 -t ballerina-oracledb"] :
             ['cmd', '/c', "docker run --rm -d --name ${containerName} -p ${port}:1521 -p ${sslPort}:2484 -t ballerina-oracledb"]
@@ -215,6 +217,7 @@ task startTestDockerContainers() {
 }
 
 def stopTestDockerContainer(containerName) {
+    def execHelper = project.objects.newInstance(BallerinaExecHelper)
     try {
         def stdOut = new ByteArrayOutputStream()
         def cmd = !Os.isFamily(Os.FAMILY_WINDOWS) ?
