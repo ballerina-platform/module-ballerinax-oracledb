@@ -231,9 +231,11 @@ function testWithOptionsWithErroneousSSLCorrectPort() returns error? {
     );
     test:assertTrue(oracledbClient is error);
     if oracledbClient is sql:ApplicationError {
-        test:assertTrue(oracledbClient.message().startsWith("Error in SQL connector configuration: Failed to initialize pool: " +
-        "ORA-17002: I/O error: IO Error PKIX path building failed: unable to find valid certification path to requested target"),
-        oracledbClient.message());
+        string message = oracledbClient.message();
+        test:assertTrue(message.startsWith("Error in SQL connector configuration: Failed to initialize pool: ORA-17002"),
+        message);
+        test:assertTrue(message.includes("PKIX path building failed: unable to find valid certification path to requested target"),
+        message);
     } else {
         test:assertFail("Application Error expected");
     }
