@@ -329,7 +329,7 @@ function testWithOptionsWithSSLWithKey() returns error? {
 @test:Config {
     groups: ["connection"]
 }
-isolated function testWithNegativeTimeouts() {
+isolated function testWithNegativeTimeouts() returns error? {
     decimal negative = -5;
     Options[] invalidOptions = [
         {connectTimeout: negative},
@@ -340,7 +340,7 @@ isolated function testWithNegativeTimeouts() {
         Client|sql:Error oracledbClient = new (host = HOST, user = USER, password = PASSWORD, port = PORT,
             database = DATABASE, options = options);
         if oracledbClient is Client {
-            checkpanic oracledbClient.close();
+            check oracledbClient.close();
         }
         test:assertTrue(oracledbClient is sql:ApplicationError,
             string `A negative timeout should be rejected: ${options.toString()}`);
