@@ -182,6 +182,24 @@ isolated function insertObjectTypeWithBooleanBinaryAndTimeAttributes() returns e
 @test:Config {
     groups: ["type-conversion"]
 }
+isolated function insertObjectTypeWithUtcFromTimeApi() returns error? {
+    time:Utc utc = check time:utcFromString("2021-02-03T04:50:30.500Z");
+    ObjectTypeValue value = new ({
+        typename: "mixed_attr_type",
+        attributes: [true, (), (), (), utc, ()]
+    });
+    _ = check executeQuery(`INSERT INTO TestMixedObjectTypeTable(PK, COL_OBJECT) VALUES (10, ${value})`);
+
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT);
+    string stored = check oracledbClient->queryRow(`SELECT TO_CHAR(t.COL_OBJECT.UTC_ATTR,
+        'YYYY-MM-DD HH24:MI:SS.FF3') FROM TestMixedObjectTypeTable t WHERE PK = 10`);
+    check oracledbClient.close();
+    test:assertEquals(stored, "2021-02-03 04:50:30.500");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
 isolated function insertObjectTypeWithInvalidDateAttribute() returns error? {
     time:Date invalidDate = {year: 2021, month: 2, day: 30};
     ObjectTypeValue objectValue = new ({typename: "mixed_attr_type", attributes: [true, (), invalidDate]});

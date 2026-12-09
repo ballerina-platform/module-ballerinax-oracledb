@@ -63,7 +63,6 @@ import static io.ballerina.stdlib.time.util.Constants.DATE_RECORD;
 import static io.ballerina.stdlib.time.util.Constants.DATE_RECORD_DAY;
 import static io.ballerina.stdlib.time.util.Constants.DATE_RECORD_MONTH;
 import static io.ballerina.stdlib.time.util.Constants.DATE_RECORD_YEAR;
-import static io.ballerina.stdlib.time.util.Constants.RECORD_UTC;
 import static io.ballerina.stdlib.time.util.Constants.TIME_OF_DAY_RECORD_HOUR;
 import static io.ballerina.stdlib.time.util.Constants.TIME_OF_DAY_RECORD_MINUTE;
 import static io.ballerina.stdlib.time.util.Constants.TIME_OF_DAY_RECORD_SECOND;
@@ -355,7 +354,7 @@ public class ConverterUtils {
                 arrayData[i] = ((BString) element).getValue();
             } else if (element instanceof BDecimal) {
                 arrayData[i] = ((BDecimal) element).decimalValue();
-            } else if (element instanceof BArray array && isTimeType(array, RECORD_UTC)) {
+            } else if (element instanceof BArray array && isUtc(array)) {
                 arrayData[i] = toUtcTimestamp(array);
             } else if (element instanceof BArray array && isByteArray(array)) {
                 arrayData[i] = array.getBytes();
@@ -370,6 +369,12 @@ public class ConverterUtils {
             }
         }
         return arrayData;
+    }
+
+    private static boolean isUtc(BArray array) {
+        // A `time:Utc` from the time APIs has an anonymous tuple type, so it is matched by shape.
+        return TypeUtils.getImpliedType(TypeUtils.getType(array)).getTag() == TypeTags.TUPLE_TAG
+                && array.size() == 2 && array.get(0) instanceof Long && array.get(1) instanceof BDecimal;
     }
 
     private static boolean isByteArray(BArray array) {
