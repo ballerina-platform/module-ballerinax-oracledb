@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - [Fixed GraalVM native image builds, including on GraalVM 25, and the CDC listener in native images](https://github.com/ballerina-platform/ballerina-library/issues/9211)
+- Reject negative timeouts in the client initializer ([#10070](https://github.com/ballerina-platform/ballerina-library/issues/10070)) and keep typed CDC listener properties over duplicate extra options ([#10071](https://github.com/ballerina-platform/ballerina-library/issues/10071))
 
 ## [1.16.0]
 

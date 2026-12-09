@@ -36,6 +36,7 @@ public isolated client class Client {
     public isolated function init(string host = "localhost", string? user = "sys", string? password = (),
     string? database = (), int port = 1521, Options? options = (), sql:ConnectionPool? connectionPool = ()) 
     returns sql:Error? {
+        check validateTimeouts(options);
         ClientConfiguration clientConfig = {
             host: host,
             port: port,
@@ -187,6 +188,22 @@ type ClientConfiguration record {|
     Options? options;
     sql:ConnectionPool? connectionPool;
 |};
+
+isolated function validateTimeouts(Options? options) returns sql:ApplicationError? {
+    if options is () {
+        return;
+    }
+    if options.connectTimeout < 0d {
+        return error sql:ApplicationError(string `Invalid connectTimeout ${options.connectTimeout}: the value must not be negative.`);
+    }
+    decimal? socketTimeout = options.socketTimeout;
+    if socketTimeout is decimal && socketTimeout < 0d {
+        return error sql:ApplicationError(string `Invalid socketTimeout ${socketTimeout}: the value must not be negative.`);
+    }
+    if options.loginTimeout < 0d {
+        return error sql:ApplicationError(string `Invalid loginTimeout ${options.loginTimeout}: the value must not be negative.`);
+    }
+}
 
 isolated function createClient(Client 'client, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) 
 returns sql:Error? = @java:Method {

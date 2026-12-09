@@ -325,3 +325,24 @@ function testWithOptionsWithSSLWithKey() returns error? {
     );
     test:assertEquals(oracledbClient.close(), (), "Initializing with ssl params fail");
 }
+
+@test:Config {
+    groups: ["connection"]
+}
+isolated function testWithNegativeTimeouts() {
+    decimal negative = -5;
+    Options[] invalidOptions = [
+        {connectTimeout: negative},
+        {socketTimeout: negative},
+        {loginTimeout: negative}
+    ];
+    foreach Options options in invalidOptions {
+        Client|sql:Error oracledbClient = new (host = HOST, user = USER, password = PASSWORD, port = PORT,
+            database = DATABASE, options = options);
+        if oracledbClient is Client {
+            checkpanic oracledbClient.close();
+        }
+        test:assertTrue(oracledbClient is sql:ApplicationError,
+            string `A negative timeout should be rejected: ${options.toString()}`);
+    }
+}

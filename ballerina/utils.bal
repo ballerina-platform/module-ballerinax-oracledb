@@ -357,7 +357,14 @@ isolated function populateOptions(OracleOptions options, map<string> debeziumCon
         cdc:populateRelationalHeartbeatConfiguration(heartbeatConfig, debeziumConfigs);
     }
 
-    cdc:populateAdditionalConfigurations(options, debeziumConfigs, typeof options);
+    // Extra options never replace a property already set from a typed field.
+    map<string> additionalConfigs = {};
+    cdc:populateAdditionalConfigurations(options, additionalConfigs, typeof options);
+    foreach [string, string] [key, value] in additionalConfigs.entries() {
+        if !debeziumConfigs.hasKey(key) {
+            debeziumConfigs[key] = value;
+        }
+    }
 }
 
 isolated function populateExtendedSnapshotConfiguration(OracleExtendedSnapshotConfiguration config, map<string> debeziumConfigs) {
