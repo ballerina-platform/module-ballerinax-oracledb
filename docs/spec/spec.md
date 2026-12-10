@@ -260,7 +260,7 @@ The options, including the entries of `properties`, are not validated at run tim
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `key` | `crypto:KeyStore` | absent | Key store holding the client certificate and key, for client authentication. Absent means no key store is set, so the driver's default applies. |
+| `key` | `crypto:KeyStore` | absent | Key store holding the client certificate and key, for client authentication. Absent means the key store that a `properties` entry `javax.net.ssl.keyStore` names ([§4.3](#43-driver-properties) rule 6), or else the driver's default. A `properties` entry `oracle.net.wallet_location` makes the driver take the key store from the wallet instead, also when `key` is given. |
 | `cert` | `crypto:TrustStore` | absent | Trust store holding the certificates that the server certificate is verified against. Absent means the trust store that a `properties` entry `javax.net.ssl.trustStore` names ([§4.3](#43-driver-properties) rule 6), or else the driver's default trust store, which is that of the JVM. A `properties` entry `oracle.net.wallet_location` makes the driver take the trust store from the wallet instead, also when `cert` is given. |
 
 ### 5.3. Behaviour
