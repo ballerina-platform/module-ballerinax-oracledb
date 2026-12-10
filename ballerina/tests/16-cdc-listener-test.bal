@@ -477,3 +477,23 @@ function testListenerInitWithUrlAndDriverConfig() returns cdc:Error? {
     test:assertEquals(configs["database.dbname"], "ORCLCDB",
         msg = "Database name does not match even though `url` is also set.");
 }
+
+@test:Config {groups: [CDC_GROUP]}
+function testExtraOptionsDoNotReplaceTypedProperties() {
+    OracleListenerConfiguration config = minimalConfig();
+    config.database.includedTables = "INVENTORY.ORDERS";
+    config.options = {
+        "connector.class": "x.Y",
+        "database.dbname": "OTHER",
+        "table.include.list": "OTHER.TABLE",
+        "query.fetch.size": 5,
+        "custom.option": "custom"
+    };
+    map<string> configs = buildConfigsFor(config);
+
+    test:assertEquals(configs["connector.class"], "io.debezium.connector.oracle.OracleConnector");
+    test:assertEquals(configs["database.dbname"], "ORCLCDB");
+    test:assertEquals(configs["table.include.list"], "INVENTORY.ORDERS");
+    test:assertEquals(configs["query.fetch.size"], "10000");
+    test:assertEquals(configs["custom.option"], "custom");
+}
