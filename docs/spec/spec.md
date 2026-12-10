@@ -136,8 +136,8 @@ The connector builds the URL as follows:
 1. The URL is `jdbc:oracle:thin:@` followed by the connect descriptor `(DESCRIPTION=(ADDRESS=(PROTOCOL=<protocol>)(PORT=<port>)(HOST=<host>))(CONNECT_DATA=(SERVICE_NAME=<database>)))`.
 2. `<protocol>` is `TCPS` when `options` is given and has an `ssl` field ([§5](#5-ssltls)), and `TCP` otherwise. `<port>` is the decimal representation of `port` and `<host>` is `host`, as given; a port that is not a valid port number makes the driver fail to connect.
 3. `<database>` is `database` as given. When `database` is `()`, the descriptor has no `SERVICE_NAME`, and when it is `""`, an empty `SERVICE_NAME`; in both cases the database listener connects to its default service, if it has one.
-4. The connector does not validate, escape or encode `host` or `database`; they are inserted into the connect descriptor as given and MUST be trusted input. The driver interprets characters that have a meaning in the descriptor syntax as further descriptor parameters: for example, the `database` `"FREEPDB1)(SERVER=DEDICATED"` adds the parameter `SERVER=DEDICATED` ([§12](#12-security-considerations)).
-5. When `host` or `database` contains one of the characters `/`, `?`, `&`, `;`, `=`, `(`, `)`, `#` and `,`, the initializer logs a warning and creates the client as rule 4 states.
+4. The connector does not escape or encode `host` or `database`; they are inserted into the connect descriptor as given and MUST be trusted input ([§12](#12-security-considerations)).
+5. When `host` or `database` contains one of the characters `/`, `?`, `&`, `;`, `=`, `(`, `)`, `#` and `,`, the initializer returns an `sql:ApplicationError` before the pool is created. `host` is checked before `database`, and the message names the field of the first value that contains such a character, and that character, but not the value. Driver properties are set through `properties` ([§4.3](#43-driver-properties) rule 6).
 
 The URL and the driver options map are the pool key of the client ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 2); `user` and `password` are not part of it.
 
@@ -160,6 +160,7 @@ These conditions are those of the runtime checks of [SQL §4.7](https://github.c
 | Condition | Error |
 |---|---|
 | The data source class cannot be loaded (no driver) | `sql:ApplicationError`, returned by the initializer |
+| `host` or `database` contains URL syntax ([§3.4](#34-connection-url) rule 5) | `sql:ApplicationError`, returned by the initializer |
 | The first connection cannot be opened, including an unreachable host, an unknown service, failed authentication and a failed TLS handshake | As specified in [SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors): an `sql:ApplicationError` when `initializationFailTimeout` is greater than `0`, otherwise an `sql:DatabaseError` |
 | Any other failure | As specified in [SQL §15](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#15-errors) |
 
@@ -200,6 +201,7 @@ The URL is `jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(PORT=1521)(HO
 | `connectTimeout` | `decimal` | `30` | Timeout for establishing the network connection to the database listener. `0` means no timeout. A negative value means the driver's default. |
 | `socketTimeout` | `decimal` | absent | Timeout for each read from the connection's socket. Absent, `0` or a negative value means no timeout. |
 | `useXADatasource` | `boolean` | `false` | When `true`, the XA data source class is used ([§4.4](#44-xa-data-source)). |
+| `properties` | `map<string\|int\|boolean>` | absent | Further connection properties of the Oracle JDBC driver, such as `oracle.jdbc.defaultRowPrefetch` ([§4.3](#43-driver-properties) rule 6). Absent means none. |
 
 A negative value of `connectTimeout`, `socketTimeout` or `loginTimeout` has the meaning stated in its row, and the initializer logs a warning for it ([§4.6](#46-errors)).
 
@@ -209,10 +211,16 @@ A negative value of `connectTimeout`, `socketTimeout` or `loginTimeout` has the 
 2. When `options` is given, the connector sets the following data source properties:
     1. `loginTimeout`: `loginTimeout` in seconds, when it is not negative. The pool then sets the data source login timeout from its own `connectionTimeout`, so this property has no effect ([§4.7](#47-interactions)).
     2. `connectionProperties`: a property set holding the connection properties of rule 2.3, when it has at least one entry.
-    3. The connection properties are `oracle.net.CONNECT_TIMEOUT`, set to `connectTimeout` in milliseconds when it is not negative; `oracle.jdbc.ReadTimeout`, set to `socketTimeout` in milliseconds when it is present and not negative; `autoCommit`, always set to the value of `autoCommit`; and the TLS properties of [§5.3](#53-behaviour) when `ssl` is present.
+    3. The connection properties are `oracle.net.CONNECT_TIMEOUT`, set to `connectTimeout` in milliseconds when it is not negative; `oracle.jdbc.ReadTimeout`, set to `socketTimeout` in milliseconds when it is present and not negative; `autoCommit`, always set to the value of `autoCommit`; the TLS properties of [§5.3](#53-behaviour) when `ssl` is present; and the entries of `properties` (rule 6).
 3. When `options` is given, the connector also gives the pool the property `autoCommit` with the value of `autoCommit`. It gives the pool no `connectionTimeout`: the wait for a pool connection is set by the `connectionTimeout` field of the pool configuration alone ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation)), and no option makes client creation fail through the pool.
 4. A time value is converted to milliseconds by converting the `decimal` to a 64-bit floating-point number, multiplying it by `1000`, and truncating towards zero.
-5. No other driver property can be set through the client. The driver defaults apply to all others.
+5. No other driver property can be set through the client except through `properties` (rule 6). The driver defaults apply to all others.
+6. When `properties` is given, each of its entries is set as a connection property with the entry's name and the string form of its value, except an entry that is ignored. Names are compared as given, with case. An entry is ignored when its name:
+    1. is the name of a connection property that rule 2.3 sets from a field of `oracledb:Options`, which then replaces the entry;
+    2. is `oracle.net.CONNECT_TIMEOUT`, or `oracle.jdbc.ReadTimeout` while `socketTimeout` is present, also when the field's value sets no property; or
+    3. is `user` or `password`.
+
+   Whether the driver rejects an entry whose name it does not know is driver-defined; a value that the driver rejects is reported as in [§4.6](#46-errors).
 
 ### 4.4. XA data source
 
@@ -232,7 +240,7 @@ Rule 1 of [§3.6](#36-compile-time-validation) and [SQL §4.9](https://github.co
 
 ### 4.6. Errors
 
-The options are not validated at run time; a negative timeout only makes the initializer log a warning ([§4.2](#42-configuration)). A value that the driver rejects makes the initializer fail with the error of [SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors) for a connection that cannot be opened.
+The options, including the entries of `properties`, are not validated at run time; a negative timeout only makes the initializer log a warning ([§4.2](#42-configuration)). A value that the driver rejects makes the initializer fail with the error of [SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors) for a connection that cannot be opened.
 
 ### 4.7. Interactions
 
@@ -252,8 +260,8 @@ The options are not validated at run time; a negative timeout only makes the ini
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `key` | `crypto:KeyStore` | absent | Key store holding the client certificate and key, for client authentication. Absent means no key store is set, so the driver's default applies. |
-| `cert` | `crypto:TrustStore` | absent | Trust store holding the certificates that the server certificate is verified against. Absent means the driver's default trust store, which is that of the JVM. |
+| `key` | `crypto:KeyStore` | absent | Key store holding the client certificate and key, for client authentication. Absent means the key store that a `properties` entry `javax.net.ssl.keyStore` names ([§4.3](#43-driver-properties) rule 6), or else the driver's default. A `properties` entry `oracle.net.wallet_location` makes the driver take the key store from the wallet instead, also when `key` is given. |
+| `cert` | `crypto:TrustStore` | absent | Trust store holding the certificates that the server certificate is verified against. Absent means the trust store that a `properties` entry `javax.net.ssl.trustStore` names ([§4.3](#43-driver-properties) rule 6), or else the driver's default trust store, which is that of the JVM. A `properties` entry `oracle.net.wallet_location` makes the driver take the trust store from the wallet instead, also when `cert` is given. |
 
 ### 5.3. Behaviour
 
@@ -756,8 +764,8 @@ The error messages are _unspecified_.
 ## 12. Security considerations
 
 1. The security considerations of [SQL §18](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#18-security-considerations) apply. `user` and `password` are not part of the pool key ([§3.4](#34-connection-url)), so clients with different credentials and equal `host`, `port`, `database` and `options` have equal pool keys; [SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 6 and [SQL §18](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#18-security-considerations) rule 2 state the outcome.
-2. `host` and `database` are placed in the connect descriptor without validation or escaping, so they MUST be trusted input: a value containing descriptor syntax can change the server, the service or other connect descriptor parameters ([§3.4](#34-connection-url) rule 4). The initializer logs a warning for such a value ([§3.4](#34-connection-url) rule 5); it is rejected in the next major version ([§13](#13-planned-changes)).
-3. Without `ssl`, the connection uses `TCP` and is not encrypted by TLS. The database can enforce Oracle native network encryption, which encrypts the connection without TLS; the connector does not configure it. TLS is used only when `ssl` is configured, the minimum-configuration convention of Ballerina clients. With `ssl`, the server certificate is verified against `cert` or the JVM trust store, and the connector does not request that the server's distinguished name be matched against `host` ([§5.3](#53-behaviour) rule 5), so a certificate issued for another server by a trusted authority may be accepted for `host`. A `cert` trust store that holds only the certificates of the database servers limits the accepted certificates to those servers. An option for host-name verification, on by default, is planned for the next major version ([§13](#13-planned-changes)).
+2. `host` and `database` are placed in the connect descriptor without escaping, and they select the server and the service, so they MUST be trusted input ([§3.4](#34-connection-url) rule 4). A value containing descriptor syntax characters is rejected, so it cannot add connect descriptor parameters ([§3.4](#34-connection-url) rule 5). `properties` can set any connection property that [§4.3](#43-driver-properties) rule 6 does not ignore, including TLS properties when `ssl` is absent, so it MUST also be trusted input.
+3. Without `ssl`, the connection uses `TCP` and is not encrypted by TLS. The database can enforce Oracle native network encryption, which encrypts the connection without TLS; the connector does not configure it. TLS is used only when `ssl` is configured, the minimum-configuration convention of Ballerina clients. With `ssl`, the server certificate is verified against `cert`; without `cert`, against the trust store that a `properties` entry `javax.net.ssl.trustStore` names, or else the JVM trust store. A `properties` entry `oracle.net.wallet_location` replaces each of these with the trust store of the wallet. The connector does not request that the server's distinguished name be matched against `host` ([§5.3](#53-behaviour) rule 5), so a certificate issued for another server by a trusted authority may be accepted for `host`. A `cert` trust store that holds only the certificates of the database servers limits the accepted certificates to those servers. An option for host-name verification, on by default, is planned for the next major version ([§13](#13-planned-changes)).
 4. The key store and trust store passwords, and `password`, are passed to the driver as data source properties; they do not appear in the metric tags ([§10.2](#102-metric-tags)), but `host` and `database` do.
 5. With `autoCommit` `false`, changes made outside a transaction are lost without an error ([§4.7](#47-interactions)).
 6. When `user` is not given, the client tries to log in as `sys`, an Oracle administrative account, which the database rejects without an administrative role ([§3.2](#32-configuration)). A program gives a `user` that has only the privileges the program needs.
@@ -770,7 +778,6 @@ This section is informative. It lists behaviour changes planned for the next maj
 
 | Change | Affected rule | Current behaviour | Planned behaviour | How to keep the current behaviour |
 |---|---|---|---|---|
-| Rejection of descriptor syntax in `host` and `database` | [§3.4](#34-connection-url) rules 4 and 5 | Inserted into the connect descriptor as given, with a warning at initialization. | The initializer returns an `sql:ApplicationError` when `host` or `database` contains a character of [§3.4](#34-connection-url) rule 5. | None; give plain host and service names. |
 | Negative timeouts | [§4.2](#42-configuration), [§4.6](#46-errors) | Each field gives a negative value its own meaning, with a warning at initialization. | The initializer returns an `sql:ApplicationError` for a negative `connectTimeout`, `socketTimeout` or `loginTimeout`. | Leave `socketTimeout` and `loginTimeout` absent instead of negative; leave `connectTimeout` at its default or give the driver default explicitly. |
 | Host-name verification under `TCPS` | [§5.2](#52-configuration), [§5.3](#53-behaviour) rule 5 | `oracledb:SecureSocket` has no field for host-name verification, and the connector sets no property that requests a match of the server's distinguished name against `host`. | `oracledb:SecureSocket` has a field `verifyHostname` (`boolean`, default `true`) that sets the connection property `oracle.net.ssl_server_dn_match`, so the client fails to connect unless the server certificate matches `host`. The connector leaves `oracle.net.ssl_allow_weak_dn_match` at its default, `false`, so a certificate that matches only the service name is not accepted. | Give `verifyHostname: false`. |
 | Error types of unbindable records and SQL arrays | [§6.2](#62-arrays), [§6.3](#63-interval-values), [§6.7](#67-errors) | A record that is not an interval record or a `time` record: `sql:UnsupportedTypeError`; the typed arrays of [§6.2](#62-arrays) rule 3 and `sql:ArrayValue`: `sql:DatabaseError`. | The core types: `sql:DataError` for such a record ([SQL §6.2](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#62-binding-procedure) rule 2.4), and `sql:UnsupportedTypeError` for every SQL array. | Handle `sql:Error`, which covers both. |
