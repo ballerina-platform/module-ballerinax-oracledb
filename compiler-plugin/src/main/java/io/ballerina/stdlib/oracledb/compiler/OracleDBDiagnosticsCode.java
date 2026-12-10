@@ -35,7 +35,7 @@ public enum OracleDBDiagnosticsCode {
     ORACLEDB_101("ORACLEDB_101", "invalid value: expected value is greater than or equal to zero", ERROR),
 
     // Out parameter return type validations diagnostics
-    ORACLEDB_201("ORACLEDB_201", "invalid value: expected value is either record or object", ERROR),
+    ORACLEDB_201("ORACLEDB_201", "invalid value: expected value is a record, object or string", ERROR),
     ORACLEDB_202("ORACLEDB_202", "invalid value: expected value is xml", ERROR);
 
     private final String code;

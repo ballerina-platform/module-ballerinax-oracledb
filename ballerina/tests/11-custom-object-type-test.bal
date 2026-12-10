@@ -15,6 +15,7 @@
 
 import ballerina/sql;
 import ballerina/test;
+import ballerina/time;
 
 @test:Config {
     groups: ["custom-object"]
@@ -120,7 +121,7 @@ isolated function insertObjectTypeWithInvalidTypes1() returns sql:Error? {
     dependsOn: [insertObjectTypeWithInvalidTypes1]
 }
 isolated function insertObjectTypeWithInvalidTypes2() returns sql:Error? {
-    boolean invalid_attr = true;
+    time:TimeOfDay invalid_attr = {hour: 10, minute: 20, second: 30};
     ObjectTypeValue objectType = new ({
         typename: "object_type",
         attributes: [invalid_attr]
