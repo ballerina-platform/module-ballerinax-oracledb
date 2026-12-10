@@ -33,6 +33,7 @@ import org.testng.annotations.Test;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -147,7 +148,7 @@ public class CompilerPluginTest {
     }
 
     @Test
-    public void negativeTestConnectionPoolWithSpreadField() {
+    public void testConnectionPoolSpreadFieldNotChecked() {
         Package currentPackage = loadPackage("sample7");
         PackageCompilation compilation = currentPackage.getCompilation();
         DiagnosticResult diagnosticResult = compilation.diagnosticResult();
@@ -155,13 +156,39 @@ public class CompilerPluginTest {
                 .filter(r -> r.diagnosticInfo().severity().equals(DiagnosticSeverity.ERROR))
                 .collect(Collectors.toList());
         long availableErrors = diagnosticErrorStream.size();
-        Assert.assertEquals(availableErrors, 3);
-        Assert.assertEquals(diagnosticErrorStream.get(0).diagnosticInfo().messageFormat(),
-                "invalid value: expected value is greater than one");
-        Assert.assertEquals(diagnosticErrorStream.get(1).diagnosticInfo().messageFormat(),
-                "invalid value: expected value is greater than or equal to 30");
-        Assert.assertEquals(diagnosticErrorStream.get(2).diagnosticInfo().messageFormat(),
-                "invalid value: expected value is greater than zero");
+        Assert.assertEquals(availableErrors, 0);
     }
 
+    @Test
+    public void testLiteralValues() {
+        Package currentPackage = loadPackage("sample8");
+        PackageCompilation compilation = currentPackage.getCompilation();
+        DiagnosticResult diagnosticResult = compilation.diagnosticResult();
+        List<Diagnostic> errorDiagnosticsList = diagnosticResult.diagnostics().stream()
+                .filter(r -> r.diagnosticInfo().severity().equals(DiagnosticSeverity.ERROR))
+                .sorted(Comparator.comparingInt(r -> r.location().lineRange().startLine().line()))
+                .collect(Collectors.toList());
+
+        OracleDBDiagnosticsCode[] expectedCodes = {OracleDBDiagnosticsCode.SQL_101, OracleDBDiagnosticsCode.SQL_102,
+                OracleDBDiagnosticsCode.SQL_102, OracleDBDiagnosticsCode.SQL_103, OracleDBDiagnosticsCode.SQL_103,
+                OracleDBDiagnosticsCode.ORACLEDB_101, OracleDBDiagnosticsCode.ORACLEDB_101};
+        int[] expectedLines = {26, 27, 29, 34, 35, 36, 40};
+        Assert.assertEquals(errorDiagnosticsList.size(), expectedCodes.length, errorDiagnosticsList.toString());
+        for (int i = 0; i < expectedCodes.length; i++) {
+            Diagnostic diagnostic = errorDiagnosticsList.get(i);
+            Assert.assertEquals(diagnostic.diagnosticInfo().code(), expectedCodes[i].getCode());
+            Assert.assertEquals(diagnostic.diagnosticInfo().messageFormat(), expectedCodes[i].getMessage());
+            Assert.assertEquals(diagnostic.location().lineRange().startLine().line() + 1, expectedLines[i]);
+        }
+    }
+
+    @Test
+    public void testConnectionPoolMessages() {
+        Assert.assertEquals(OracleDBDiagnosticsCode.SQL_101.getMessage(),
+                "invalid value: expected value is greater than or equal to one");
+        Assert.assertEquals(OracleDBDiagnosticsCode.SQL_102.getMessage(),
+                "invalid value: expected value is greater than or equal to zero");
+        Assert.assertEquals(OracleDBDiagnosticsCode.SQL_103.getMessage(),
+                "invalid value: expected value is either 0 or greater than or equal to 30");
+    }
 }
