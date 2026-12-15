@@ -422,7 +422,7 @@ public class ConverterUtils {
 
     private static void bindUtcAttributes(Connection connection, String typeName, Object[] attributes)
             throws SQLException {
-        if (!containsUtc(attributes)) {
+        if (attributes == null || !containsUtc(attributes)) {
             return;
         }
         // The attribute types decide the class: the driver accepts `OffsetDateTime` only for zoned attributes.
