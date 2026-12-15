@@ -22,6 +22,8 @@ import io.ballerina.runtime.api.Module;
 import io.ballerina.runtime.api.constants.TypeConstants;
 import io.ballerina.runtime.api.types.ArrayType;
 import io.ballerina.runtime.api.types.Field;
+import io.ballerina.runtime.api.types.IntersectableReferenceType;
+import io.ballerina.runtime.api.types.IntersectionType;
 import io.ballerina.runtime.api.types.StructureType;
 import io.ballerina.runtime.api.types.Type;
 import io.ballerina.runtime.api.types.TypeTags;
@@ -35,14 +37,19 @@ import io.ballerina.stdlib.sql.exception.ConversionError;
 import io.ballerina.stdlib.sql.exception.DataError;
 import io.ballerina.stdlib.sql.exception.UnsupportedTypeError;
 import io.ballerina.stdlib.time.util.TimeValueHandler;
+import oracle.jdbc.OracleStruct;
+import oracle.jdbc.OracleTypeMetaData;
+import oracle.jdbc.OracleTypes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Array;
 import java.sql.Connection;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Struct;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -54,6 +61,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 
 import static io.ballerina.runtime.api.utils.StringUtils.fromString;
@@ -147,6 +155,7 @@ public class ConverterUtils {
                 .getValue().toUpperCase(Locale.ENGLISH);
         Object[] attributes = (Object[]) fields.get(Constants.Types.OracleObject.ATTRIBUTES);
         try {
+            bindUtcAttributes(connection, objectTypeName, attributes);
             return connection.createStruct(objectTypeName, attributes);
         } catch (SQLException e) {
             throw(e);
@@ -167,6 +176,9 @@ public class ConverterUtils {
         Map<String, Object> fields = getRecordData(value, Constants.Types.OracleDbTypes.VARRAY);
         String name = ((BString) fields.get(Constants.Types.Varray.NAME)).getValue().toUpperCase(Locale.ENGLISH);
         Object varray = fields.get(Constants.Types.Varray.ELEMENTS);
+        if (varray instanceof Object[] elements) {
+            bindUtcElements(elements);
+        }
         return Utils.getOracleConnection(connection).createARRAY(name, varray);
     }
 
@@ -355,7 +367,7 @@ public class ConverterUtils {
             } else if (element instanceof BDecimal) {
                 arrayData[i] = ((BDecimal) element).decimalValue();
             } else if (element instanceof BArray array && isUtc(array)) {
-                arrayData[i] = toUtcTimestamp(array);
+                arrayData[i] = toUtcInstant(array);
             } else if (element instanceof BArray array && isByteArray(array)) {
                 arrayData[i] = array.getBytes();
             } else if (element instanceof BArray) {
@@ -372,8 +384,10 @@ public class ConverterUtils {
     }
 
     private static boolean isUtc(BArray array) {
-        // A `time:Utc` from the time APIs has an anonymous tuple type, so it is matched by shape.
-        return TypeUtils.getImpliedType(TypeUtils.getType(array)).getTag() == TypeTags.TUPLE_TAG
+        // A `time:Utc` from the time APIs has an anonymous tuple type, so it is matched by shape, and it is
+        // readonly, which tells it apart from a mutable `[int, decimal]` given for a nested object.
+        Type type = TypeUtils.getType(array);
+        return type.isReadOnly() && TypeUtils.getImpliedType(type).getTag() == TypeTags.TUPLE_TAG
                 && array.size() == 2 && array.get(0) instanceof Long && array.get(1) instanceof BDecimal;
     }
 
@@ -383,16 +397,75 @@ public class ConverterUtils {
     }
 
     private static boolean isTimeType(Object value, String typeName) {
-        Type type = TypeUtils.getType(value);
+        Type type = getNonReadonlyType(TypeUtils.getType(value));
         Module module = type.getPackage();
         return typeName.equals(type.getName()) && module != null
                 && TIME_MODULE_ORG.equals(module.getOrg()) && TIME_MODULE_NAME.equals(module.getName());
     }
 
-    private static Timestamp toUtcTimestamp(BArray utc) throws ConversionError {
+    private static Type getNonReadonlyType(Type type) {
+        if (type instanceof IntersectionType intersectionType) {
+            for (Type constituentType : intersectionType.getConstituentTypes()) {
+                if (TypeUtils.getImpliedType(constituentType).getTag() != TypeTags.READONLY_TAG) {
+                    return constituentType;
+                }
+            }
+        }
+        if (type instanceof IntersectableReferenceType referenceType) {
+            Optional<IntersectionType> intersectionType = referenceType.getIntersectionType();
+            if (intersectionType.isPresent()) {
+                return getNonReadonlyType(intersectionType.get());
+            }
+        }
+        return type;
+    }
+
+    private static void bindUtcAttributes(Connection connection, String typeName, Object[] attributes)
+            throws SQLException {
+        if (!containsUtc(attributes)) {
+            return;
+        }
+        // The attribute types decide the class: the driver accepts `OffsetDateTime` only for zoned attributes.
+        ResultSetMetaData metaData = ((OracleTypeMetaData.Struct) ((OracleStruct) connection
+                .createStruct(typeName, new Object[0])).getOracleMetaData()).getMetaData();
+        for (int i = 0; i < attributes.length; i++) {
+            int sqlType = i < metaData.getColumnCount() ? metaData.getColumnType(i + 1) : Types.OTHER;
+            if (attributes[i] instanceof Instant instant) {
+                attributes[i] = sqlType == OracleTypes.TIMESTAMPTZ || sqlType == OracleTypes.TIMESTAMPLTZ ?
+                        OffsetDateTime.ofInstant(instant, ZoneOffset.UTC) :
+                        Timestamp.valueOf(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+            } else if (attributes[i] instanceof Object[] nested) {
+                if (sqlType == Types.STRUCT) {
+                    bindUtcAttributes(connection, metaData.getColumnTypeName(i + 1), nested);
+                } else {
+                    bindUtcElements(nested);
+                }
+            }
+        }
+    }
+
+    private static void bindUtcElements(Object[] elements) {
+        for (int i = 0; i < elements.length; i++) {
+            if (elements[i] instanceof Instant instant) {
+                elements[i] = Timestamp.valueOf(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+            } else if (elements[i] instanceof Object[] nested) {
+                bindUtcElements(nested);
+            }
+        }
+    }
+
+    private static boolean containsUtc(Object[] values) {
+        for (Object value : values) {
+            if (value instanceof Instant || value instanceof Object[] nested && containsUtc(nested)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Instant toUtcInstant(BArray utc) throws ConversionError {
         try {
-            Instant instant = TimeValueHandler.createZonedDateTimeFromUtc(utc).toInstant();
-            return Timestamp.valueOf(LocalDateTime.ofInstant(instant.truncatedTo(ChronoUnit.MILLIS), ZoneOffset.UTC));
+            return TimeValueHandler.createZonedDateTimeFromUtc(utc).toInstant().truncatedTo(ChronoUnit.MILLIS);
         } catch (DateTimeException | ArithmeticException e) {
             throw new ConversionError("The time:Utc attribute value is not a valid instant: " + e.getMessage(), e);
         }

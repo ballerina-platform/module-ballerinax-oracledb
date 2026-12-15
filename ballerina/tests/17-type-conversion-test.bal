@@ -200,6 +200,61 @@ isolated function insertObjectTypeWithUtcFromTimeApi() returns error? {
 @test:Config {
     groups: ["type-conversion"]
 }
+isolated function insertObjectTypeWithUtcIntoZonedAttribute() returns error? {
+    time:Utc utc = [1612327830, 0.5];
+    ObjectTypeValue value = new ({
+        typename: "mixed_attr_type",
+        attributes: [true, (), (), (), (), utc]
+    });
+    _ = check executeQuery(`INSERT INTO TestMixedObjectTypeTable(PK, COL_OBJECT) VALUES (11, ${value})`);
+
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT);
+    string stored = check oracledbClient->queryRow(`SELECT TO_CHAR(t.COL_OBJECT.ZONED_ATTR,
+        'YYYY-MM-DD HH24:MI:SS.FF3 TZH:TZM') FROM TestMixedObjectTypeTable t WHERE PK = 11`);
+    check oracledbClient.close();
+    test:assertEquals(stored, "2021-02-03 04:50:30.500 +00:00");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+isolated function insertObjectTypeWithReadonlyTimeAttributes() returns error? {
+    readonly & time:Date date = {year: 2021, month: 2, day: 3};
+    time:Civil civil = {year: 2021, month: 2, day: 3, hour: 10, minute: 20, second: 30.25};
+    ObjectTypeValue value = new ({
+        typename: "mixed_attr_type",
+        attributes: [true, (), date, civil.cloneReadOnly(), (), ()]
+    });
+    _ = check executeQuery(`INSERT INTO TestMixedObjectTypeTable(PK, COL_OBJECT) VALUES (12, ${value})`);
+
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT);
+    record {|string DATE_VALUE; string CIVIL_VALUE;|} stored = check oracledbClient->queryRow(`SELECT
+        TO_CHAR(t.COL_OBJECT.DATE_ATTR, 'YYYY-MM-DD HH24:MI:SS') AS DATE_VALUE,
+        TO_CHAR(t.COL_OBJECT.CIVIL_ATTR, 'YYYY-MM-DD HH24:MI:SS.FF3') AS CIVIL_VALUE
+        FROM TestMixedObjectTypeTable t WHERE PK = 12`);
+    check oracledbClient.close();
+    test:assertEquals(stored, {DATE_VALUE: "2021-02-03 00:00:00", CIVIL_VALUE: "2021-02-03 10:20:30.250"});
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+isolated function insertObjectTypeWithMutableIntDecimalNestedObject() returns error? {
+    [int, decimal] pair = [5, 2.5];
+    ObjectTypeValue value = new ({typename: "pair_holder_type", attributes: ["x", pair]});
+    _ = check executeQuery(`INSERT INTO TestPairObjectTypeTable(PK, COL_OBJECT) VALUES (1, ${value})`);
+
+    Client oracledbClient = check new (HOST, USER, PASSWORD, DATABASE, PORT);
+    record {|decimal FIRST_VALUE; decimal SECOND_VALUE;|} stored = check oracledbClient->queryRow(`SELECT
+        t.COL_OBJECT.PAIR_ATTR.FIRST_ATTR AS FIRST_VALUE, t.COL_OBJECT.PAIR_ATTR.SECOND_ATTR AS SECOND_VALUE
+        FROM TestPairObjectTypeTable t WHERE PK = 1`);
+    check oracledbClient.close();
+    test:assertEquals(stored, {FIRST_VALUE: 5d, SECOND_VALUE: 2.5d});
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
 isolated function insertObjectTypeWithInvalidDateAttribute() returns error? {
     time:Date invalidDate = {year: 2021, month: 2, day: 30};
     ObjectTypeValue objectValue = new ({typename: "mixed_attr_type", attributes: [true, (), invalidDate]});

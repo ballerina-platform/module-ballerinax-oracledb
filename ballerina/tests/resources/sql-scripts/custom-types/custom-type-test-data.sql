@@ -78,6 +78,24 @@ CREATE TABLE TestMixedObjectTypeTable (
         PRIMARY KEY(PK)
 );
 
+CREATE OR REPLACE TYPE NUMBER_PAIR_TYPE AS OBJECT (
+         FIRST_ATTR     NUMBER,
+         SECOND_ATTR    NUMBER
+);
+/
+
+CREATE OR REPLACE TYPE PAIR_HOLDER_TYPE AS OBJECT (
+         NAME_ATTR      VARCHAR2(10),
+         PAIR_ATTR      NUMBER_PAIR_TYPE
+);
+/
+
+CREATE TABLE TestPairObjectTypeTable (
+        PK          NUMBER,
+        COL_OBJECT  PAIR_HOLDER_TYPE,
+        PRIMARY KEY(PK)
+);
+
 CREATE TABLE TestNestedObjectTypeTable (
         PK                  NUMBER GENERATED ALWAYS AS IDENTITY,
         COL_NESTED_OBJECT   NESTED_TYPE,
