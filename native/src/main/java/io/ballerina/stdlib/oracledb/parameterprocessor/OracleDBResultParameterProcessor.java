@@ -48,6 +48,7 @@ import oracle.jdbc.OracleResultSet;
 import oracle.jdbc.OracleTypes;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.Array;
 import java.sql.CallableStatement;
 import java.sql.JDBCType;
@@ -57,6 +58,7 @@ import java.sql.SQLXML;
 import java.sql.Struct;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.OffsetDateTime;
 
 import static io.ballerina.runtime.api.utils.StringUtils.fromString;
 
@@ -195,10 +197,29 @@ public class OracleDBResultParameterProcessor extends DefaultResultParameterProc
                         columnDefinition.getSqlTypeName());
             case OracleTypes.TIMESTAMPTZ:
             case OracleTypes.TIMESTAMPLTZ:
-                return processTimestampWithTimezoneResult(resultSet, columnIndex, sqlType, ballerinaType);
+                return processZonedTimestampResult(resultSet, columnIndex, ballerinaType);
             default:
                 throw new UnsupportedTypeError(JDBCType.valueOf(sqlType).getName(), columnIndex);
         }
+    }
+
+    @Override
+    public Object processIntResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
+            throws DataError, SQLException {
+        // The core reads vendor-specific columns into int with getInt, which the driver rejects for zoned timestamps.
+        if (sqlType == OracleTypes.TIMESTAMPTZ || sqlType == OracleTypes.TIMESTAMPLTZ) {
+            return processZonedTimestampResult(resultSet, columnIndex, ballerinaType);
+        }
+        return super.processIntResult(resultSet, columnIndex, sqlType, ballerinaType);
+    }
+
+    private Object processZonedTimestampResult(ResultSet resultSet, int columnIndex, Type ballerinaType)
+            throws DataError, SQLException {
+        OffsetDateTime offsetDateTime = resultSet.getObject(columnIndex, OffsetDateTime.class);
+        if (offsetDateTime != null && ballerinaType.getTag() == TypeTags.INT_TAG) {
+            return offsetDateTime.toInstant().toEpochMilli();
+        }
+        return convertTimestampWithTimezone(offsetDateTime, Types.TIMESTAMP_WITH_TIMEZONE, ballerinaType);
     }
 
     @Override
@@ -392,6 +413,8 @@ public class OracleDBResultParameterProcessor extends DefaultResultParameterProc
                     }
                     throw new TypeMismatchError(sqlTypeName, ballerinaType.getName(),
                             new String[]{"oracle:IntervalYearToMonth", "oracle:IntervalDayToSecond"});
+                case TypeTags.STRING_TAG:
+                    return fromString(interval);
                 default:
                     throw new UnsupportedTypeError(String.format("%s field cannot be converted to ballerina type : %s",
                             sqlTypeName, ballerinaType.getName()));
@@ -505,14 +528,21 @@ public class OracleDBResultParameterProcessor extends DefaultResultParameterProc
         Utils.validatedInvalidFieldAssignment(sqlType, type, "SQL decimal or real");
         if (isNull) {
             return null;
-        } else {
-            if (type.getTag() == TypeTags.STRING_TAG) {
-                return fromString(String.valueOf(value));
-            } else if (type.getTag() == TypeTags.INT_TAG) {
-                return value.intValue();
-            }
-            return ValueCreator.createDecimalValue(value);
         }
+        return switch (type.getTag()) {
+            case TypeTags.STRING_TAG -> fromString(value.toPlainString());
+            case TypeTags.INT_TAG -> toLong(value);
+            default -> ValueCreator.createDecimalValue(value);
+        };
+    }
+
+    private static long toLong(BigDecimal value) throws TypeMismatchError {
+        BigInteger integerPart = value.toBigInteger();
+        if (integerPart.bitLength() > Long.SIZE - 1) {
+            throw new TypeMismatchError(String.format(
+                    "The value %s is out of the range of the Ballerina type 'int'.", value.toPlainString()));
+        }
+        return integerPart.longValue();
     }
 
     @Override

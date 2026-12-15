@@ -19,6 +19,7 @@ import ballerinax/oracledb;
 public function main() returns error? {
     oracledb:IntervalYearToMonthOutParameter intervalOut = new();
     int intVal = check intervalOut.get(int);
+    string strVal = check intervalOut.get(string);
 
     oracledb:XmlOutParameter xmlOut = new();
     intVal = check xmlOut.get(int);

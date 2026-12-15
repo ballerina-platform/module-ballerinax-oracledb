@@ -62,6 +62,40 @@ CREATE TABLE TestObjectTypeTable (
 );
 /
 
+CREATE OR REPLACE TYPE MIXED_ATTR_TYPE AS OBJECT (
+         FLAG_ATTR      NUMBER(1),
+         RAW_ATTR       RAW(16),
+         DATE_ATTR      DATE,
+         CIVIL_ATTR     TIMESTAMP(3),
+         UTC_ATTR       TIMESTAMP(3),
+         ZONED_ATTR     TIMESTAMP(3) WITH TIME ZONE
+);
+/
+
+CREATE TABLE TestMixedObjectTypeTable (
+        PK          NUMBER,
+        COL_OBJECT  MIXED_ATTR_TYPE,
+        PRIMARY KEY(PK)
+);
+
+CREATE OR REPLACE TYPE NUMBER_PAIR_TYPE AS OBJECT (
+         FIRST_ATTR     NUMBER,
+         SECOND_ATTR    NUMBER
+);
+/
+
+CREATE OR REPLACE TYPE PAIR_HOLDER_TYPE AS OBJECT (
+         NAME_ATTR      VARCHAR2(10),
+         PAIR_ATTR      NUMBER_PAIR_TYPE
+);
+/
+
+CREATE TABLE TestPairObjectTypeTable (
+        PK          NUMBER,
+        COL_OBJECT  PAIR_HOLDER_TYPE,
+        PRIMARY KEY(PK)
+);
+
 CREATE TABLE TestNestedObjectTypeTable (
         PK                  NUMBER GENERATED ALWAYS AS IDENTITY,
         COL_NESTED_OBJECT   NESTED_TYPE,
