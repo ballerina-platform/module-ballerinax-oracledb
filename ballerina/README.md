@@ -31,23 +31,23 @@ Follow one of the following ways to add the JARs in the file:
 
 * Download the JAR and update the path.
     ```
-    [[platform.java17.dependency]]
+    [[platform.java25.dependency]]
     path = "PATH"
     ```
 
 * Add JAR with the Maven dependency params.
     ```
-    [[platform.java17.dependency]]
+    [[platform.java25.dependency]]
     groupId = "com.oracle.database.jdbc"
     artifactId = "ojdbc11"
     version = "12.2.0.1"
   
-    [platform.java17.dependency]]
+    [[platform.java25.dependency]]
     groupId = "com.oracle.database.xml"
     artifactId = "xdb"
     version = "21.1.0.0"
   
-    [platform.java17.dependency]]
+    [[platform.java25.dependency]]
     groupId = "com.oracle.database.xml"
     artifactId = "xmlparserv2"
     version = "12.2.0.1"

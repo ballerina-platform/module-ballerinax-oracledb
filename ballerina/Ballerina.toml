@@ -1,25 +1,25 @@
 [package]
 org = "ballerinax"
 name = "oracledb"
-version = "1.17.2"
+version = "1.18.0"
 authors = ["Ballerina"]
 keywords = ["Client", "Network", "SQL", "RDBMS", "OracleDB", "Vendor/Oracle", "Area/Database", "Type/Connector"]
 repository = "https://github.com/ballerina-platform/module-ballerinax-oracledb"
 icon = "icon.png"
 license = ["Apache-2.0"]
-distribution = "2201.13.1"
+distribution = "2201.14.2"
 include = ["metadata/**"]
 
-[platform.java21]
+[platform.java25]
 graalvmCompatible = true
 
-[[platform.java21.dependency]]
+[[platform.java25.dependency]]
 groupId = "io.ballerina.stdlib"
 artifactId = "oracledb-native"
-version = "1.17.2"
-path = "../native/build/libs/oracledb-native-1.17.2.jar"
+version = "1.18.0"
+path = "../native/build/libs/oracledb-native-1.18.0-SNAPSHOT.jar"
 
-[[platform.java21.dependency]]
+[[platform.java25.dependency]]
 groupId = "io.ballerina.stdlib"
 artifactId = "sql-native"
 version = "1.19.0"
