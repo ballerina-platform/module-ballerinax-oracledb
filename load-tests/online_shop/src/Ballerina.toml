@@ -6,17 +6,17 @@ version = "0.0.1"
 [build-options]
 cloud = "k8s"
 
-[[platform.java17.dependency]]
+[[platform.java25.dependency]]
 groupId = "com.oracle.database.jdbc"
 artifactId = "ojdbc11"
 version = "23.2.0.0"
 
-[[platform.java17.dependency]]
+[[platform.java25.dependency]]
 groupId = "com.oracle.database.xml"
 artifactId = "xdb"
 version = "23.2.0.0"
 
-[[platform.java17.dependency]]
+[[platform.java25.dependency]]
 groupId = "com.oracle.database.xml"
 artifactId = "xmlparserv2"
 version = "23.2.0.0"
