@@ -58,6 +58,7 @@ public final class Constants {
         public static final BString CONNECT_TIMEOUT_SECONDS = StringUtils.fromString("connectTimeout");
         public static final BString SOCKET_TIMEOUT_SECONDS = StringUtils.fromString("socketTimeout");
         public static final BString USE_XA_DATASOURCE = StringUtils.fromString("useXADatasource");
+        public static final BString PROPERTIES = StringUtils.fromString("properties");
     }
 
     /**

@@ -45,6 +45,7 @@ public isolated client class Client {
             options: options,
             connectionPool: connectionPool
         };
+        check checkUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -159,6 +160,7 @@ public type SecureSocket record {|
 # + socketTimeout - Socket timeout (in seconds) to be used during the read/write operations with the Oracle database server
 #                   (0 means no socket timeout)
 # + useXADatasource - If true, uses XADatasource for transactions
+# + properties - Additional driver properties. A property that the client itself sets is ignored
 public type Options record {|
     SecureSocket ssl?;
     decimal loginTimeout = 0;
@@ -166,6 +168,7 @@ public type Options record {|
     decimal connectTimeout = 30;
     decimal socketTimeout?;
     boolean useXADatasource = false;
+    map<string|int|boolean> properties?;
 |};
 
 # Client configuration record for connection initialization.
@@ -187,6 +190,23 @@ type ClientConfiguration record {|
     Options? options;
     sql:ConnectionPool? connectionPool;
 |};
+
+const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
+
+isolated function checkUrlSyntax(ClientConfiguration clientConfig) returns sql:ApplicationError? {
+    map<string?> fields = {host: clientConfig.host, database: clientConfig.database};
+    foreach [string, string?] [name, value] in fields.entries() {
+        if value is () {
+            continue;
+        }
+        foreach string:Char c in value {
+            if URL_SYNTAX_CHARACTERS.includes(c) {
+                return error sql:ApplicationError("The `" + name + "` value contains the URL syntax character `" + c
+                    + "`. Pass driver properties in `options.properties`.");
+            }
+        }
+    }
+}
 
 isolated function createClient(Client 'client, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) 
 returns sql:Error? = @java:Method {
