@@ -136,7 +136,7 @@ public class Utils {
                     trustStorePassword);
             String trustStoreType = setSSLStoreType(trustStorePath);
             if (trustStoreType != null) {
-                connProperties.put(OracleConnection.CONNECTION_PROPERTY_THIN_JAVAX_NET_SSL_KEYSTORETYPE,
+                connProperties.put(OracleConnection.CONNECTION_PROPERTY_THIN_JAVAX_NET_SSL_TRUSTSTORETYPE,
                         trustStoreType);
             }
         }
